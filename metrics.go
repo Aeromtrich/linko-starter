@@ -10,7 +10,7 @@ import (
 
 var httpRequestsTotal = promauto.NewCounterVec(
 	prometheus.CounterOpts{
-		Name: "linko_http_requests_total",
+		Name: "http_requests_total",
 		Help: "Total number of HTTP requests handled by Linko.",
 	},
 	[]string{"method", "path", "status"},
