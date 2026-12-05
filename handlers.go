@@ -26,15 +26,27 @@ var (
 var indexPage string
 
 func (s *server) handlerIndex(w http.ResponseWriter, r *http.Request) {
+	ctx, span := tracer.Start(r.Context(), "handler.index")
+	defer span.End()
+	r = r.WithContext(ctx)
+
 	w.Header().Set("Content-Type", "text/html")
 	io.WriteString(w, indexPage)
 }
 
 func (s *server) handlerLogin(w http.ResponseWriter, r *http.Request) {
+	ctx, span := tracer.Start(r.Context(), "handler.login")
+	defer span.End()
+	r = r.WithContext(ctx)
+
 	w.WriteHeader(http.StatusOK)
 }
 
 func (s *server) handlerShortenLink(w http.ResponseWriter, r *http.Request) {
+	ctx, span := tracer.Start(r.Context(), "handler.shorten_link")
+	defer span.End()
+	r = r.WithContext(ctx)
+
 	user, ok := r.Context().Value(UserContextKey).(string)
 	if !ok || user == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -52,7 +64,7 @@ func (s *server) handlerShortenLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fmt.Printf("Parsed URL: scheme=%s, host=%s\n", u.Scheme, u.Host)
-	if err := checkDestination(longURL); err != nil {
+	if err := checkDestination(r.Context(), longURL); err != nil {
 		http.Error(w, fmt.Sprintf("invalid target URL: %v", err), http.StatusBadRequest)
 		return
 	}
@@ -68,6 +80,10 @@ func (s *server) handlerShortenLink(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handlerRedirect(w http.ResponseWriter, r *http.Request) {
+	ctx, span := tracer.Start(r.Context(), "handler.redirect")
+	defer span.End()
+	r = r.WithContext(ctx)
+
 	longURL, err := s.store.Lookup(r.Context(), r.PathValue("shortCode"))
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -79,7 +95,7 @@ func (s *server) handlerRedirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = bcrypt.GenerateFromPassword([]byte(longURL), bcrypt.DefaultCost)
-	if err := checkDestination(longURL); err != nil {
+	if err := checkDestination(r.Context(), longURL); err != nil {
 		http.Error(w, "destination unavailable", http.StatusBadGateway)
 		return
 	}
@@ -92,6 +108,10 @@ func (s *server) handlerRedirect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handlerListURLs(w http.ResponseWriter, r *http.Request) {
+	ctx, span := tracer.Start(r.Context(), "handler.list_urls")
+	defer span.End()
+	r = r.WithContext(ctx)
+
 	codes, err := s.store.List(r.Context())
 	if err != nil {
 		fmt.Printf("failed to list URLs: %v\n", err)
@@ -103,7 +123,11 @@ func (s *server) handlerListURLs(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(codes)
 }
 
-func (s *server) handlerStats(w http.ResponseWriter, _ *http.Request) {
+func (s *server) handlerStats(w http.ResponseWriter, r *http.Request) {
+	ctx, span := tracer.Start(r.Context(), "handler.stats")
+	defer span.End()
+	r = r.WithContext(ctx)
+
 	redirectsMu.Lock()
 	snapshot := redirects
 	redirectsMu.Unlock()
